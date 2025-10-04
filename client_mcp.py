@@ -14,11 +14,19 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 # --- 1. Definición de Herramientas
+class SuggestTechnician(BaseTool):
+    """Sugiere un técnico activo para un mantenimiento."""
+    pass
+
+class GetAllTechnicians(BaseTool):
+    """Devuelve todos los técnicos activos del sistema."""
+    pass
 
     
 # --- 2. Mapeo de Herramientas
 TOOL_NAME_MAP = {
-    
+    "SuggestTechnician": "suggest_technician",
+    "GetAllTechnicians": "get_all_technicians",
 }
 
 # --- 3. Función de llamada al LLM
@@ -26,7 +34,8 @@ TOOL_NAME_MAP = {
     "google",
     model="gemini-2.5-pro",
     tools=[
-       
+        SuggestTechnician,
+        GetAllTechnicians,
     ],
 )
 def get_user_intent(query: str):
@@ -34,10 +43,11 @@ def get_user_intent(query: str):
     INSTRUCCIONES:
     1.  Analiza la petición del usuario.
     2.  Si la petición del usuario coincide EXACTA y EXPLÍCITAMENTE con la descripción de una de las herramientas disponibles, llama a esa herramienta.
-    3.  Si la petición NO coincide con ninguna herramienta (por ejemplo, si te preguntan por canciones, el clima, o te saludan entre otros temas diferentes a tu propósito como asistente (Proyecto) en línea no estás autorizado para responder), tu ÚNICA respuesta debe ser: 
+    3.  Si la petición NO coincide con ninguna herramienta (por ejemplo, si te preguntan por canciones, el clima, o te saludan entre otros temas diferentes a tu propósito como asistente en el sistema de gestión de equipos electromecánicos en línea no estás autorizado para responder), tu ÚNICA respuesta debe ser: 
         "Lo siento, no puedo procesar esa solicitud."
     No intentes tener una conversación. No ofrezcas información que no provenga directamente de una herramienta. Tu propósito es únicamente seleccionar una herramienta o dar la respuesta de error predefinida.
-        
+    4.Si la petición trata de recomendar/sugerir técnico, llama a SuggestTechnician.
+    5.Si la petición trata de listar todos los técnicos, llama a GetAllTechnicians.
     Devuelve EXCLUSIVAMENTE la llamada a herramienta en JSON (sin texto adicional).
     """
     return query

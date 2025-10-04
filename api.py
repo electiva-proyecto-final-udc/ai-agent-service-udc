@@ -18,5 +18,17 @@ async def leer_consulta():
     
     return {"data": resultado}
 
+# # --- NUEVO: sugerencia de técnico sin maintenance_id ---
+# @app.route("/suggest", methods=["POST"])
+# async def sugerir_tecnico():
+#     resultado = await main("Sugerir un técnico activo para este mantenimiento")
+#     return {"data": resultado}
+
+# @app.route("/technicians", methods=["POST"])
+# async def listar_tecnicos():
+#     resultado = await main("Traer todos los técnicos activos")
+#     return {"data": resultado}
+
+
 if __name__ == "__main__":
     app.run(debug=True)
