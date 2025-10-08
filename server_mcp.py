@@ -126,13 +126,36 @@ async def add_technician(
     Inserta un nuevo técnico en la base de datos.
     Crea registros en person_profile y user_profile enlazados.
     Todos los campos son obligatorios.
+    Valida duplicados por documento y nombre de usuario.
     """
 
     pool: asyncpg.Pool = ctx.request_context.lifespan_context.db_pool
     async with pool.acquire() as conn:
         try:
-            #  Obtener document_type_id
 
+            # Validar duplicados por documento
+            existing_doc = await conn.fetchrow(
+                "SELECT id FROM person_profile WHERE document = $1",
+                document
+            )
+            if existing_doc:
+                return {
+                    "success": False,
+                    "message": f"⚠️ Ya existe un registro con el documento '{document}'."
+                }
+        
+            # Validar duplicados por username
+            existing_user = await conn.fetchrow(
+                "SELECT id FROM user_profile WHERE username = $1",
+                username
+            )
+            if existing_user:
+                return {
+                    "success": False,
+                    "message": f"⚠️ El nombre de usuario '{username}' ya está en uso."
+                }
+            
+            #  Obtener document_type_id
             doc_type = await conn.fetchrow(
                 "SELECT id FROM document_type WHERE name = $1",
                 document_type_name
@@ -145,7 +168,6 @@ async def add_technician(
 
 
             # Obtener role_id para TECHNICIAN
-
             role = await conn.fetchrow(
                 "SELECT id FROM role WHERE description = 'TECHNICIAN'"
             )
@@ -156,7 +178,6 @@ async def add_technician(
                 }
 
             # Insertar en person_profile
-
             person_id = str(uuid.uuid4())
             await conn.execute("""
                 INSERT INTO person_profile (
@@ -166,7 +187,6 @@ async def add_technician(
 
 
             # Insertar en user_profile
-
             user_id = str(uuid.uuid4())
             default_permissions = {"PERMISSIONS": ""}
 
