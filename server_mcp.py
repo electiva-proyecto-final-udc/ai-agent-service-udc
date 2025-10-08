@@ -5,33 +5,31 @@ import os
 import sys, io
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import AsyncIterator, List, Optional, Dict, Any
+from typing import AsyncIterator, List, Dict, Any
+import uuid, json
 from datetime import datetime
 
 import asyncpg
 from pydantic import BaseModel, Field
 from mcp.server.fastmcp import FastMCP, Context
 
+sys.stdout.reconfigure(encoding="utf-8")
 
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+print("🟢 El servidor MCP está iniciando...")
+
 # --- 1. Modelos de Datos (Pydantic) para Salida Estructurada ---
 # Reflejan la estructura de tablas de la base de datos.
+
 class Technician(BaseModel):
     id: str
     name: str
+    surname: str
+    email: str
+    phone_number: str
+    address: str
     role: str
-    isActive: bool
+    isactive: bool
 
-class TechnicianSuggestion(BaseModel):
-    suggested_technician: Technician
-    reason: str
-    message: str
-
-class TechnicianList(BaseModel):
-    technicians: list[Technician]
-    reason: str
-    message: str
 
 # --- 2. Contexto y Ciclo de Vida del Servidor con PostgreSQL ---
 # Esto gestiona el "pool" de conexiones a la base de datos.
@@ -41,12 +39,12 @@ class AppContext:
 
 @asynccontextmanager
 async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
-    print("Conectando a la base de datos PostgreSQL...")
+    print("Conectando a la base de datos 'users_services'...")
     try:
         pool = await asyncpg.create_pool(
             user="postgres",
             password="camila6124",
-            database="users_service",
+            database="users_services",
             host="localhost",
         )
         print("Pool de conexiones a PostgreSQL creado.")
@@ -57,76 +55,160 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
             print("🔌 Pool de conexiones a PostgreSQL cerrado.")
 
 # --- 3. Creación del Servidor MCP ---
-mcp = FastMCP("proyecto agente IA", lifespan=app_lifespan)
+mcp = FastMCP("TechnicianAgentServer", lifespan=app_lifespan)
 
 # --- 4. Definición de Herramientas para Transacciones Bancarias ---
 # Cada herramienta usa el pool de conexiones para interactuar con la DB.
-
 @mcp.tool()
-async def suggest_technician(ctx: Context) -> TechnicianSuggestion:
+async def get_all_technicians(ctx: Context) -> List[Technician]:
     """
-    Sugiere un técnico activo para asignar a un mantenimiento.
-
+    Devuelve todos los técnicos registrados en la vista user_data_view.
     """
-    query = """
-        SELECT id, name, role, "isActive"
-        FROM user_data_view
-        WHERE role = 'TECHNICIAN' AND "isActive" = true
-        LIMIT 1;
-    """
-
-    async with ctx.data.db_pool.acquire() as conn:
-       row = await conn.fetchrow(query)
-       if not row:
-           raise ValueError("No hay técnicos activos disponibles.")
-       
-       tech = Technician(
-           id=row['id'],
-           name=row['name'],
-           role=row['role'],
-           isActive=row['isActive']
-       )
-
-       return TechnicianSuggestion(
-           suggested_technician=tech,
-           reason="Técnico activo disponible",
-           message=f"Técnico {tech.name} (ID: {tech.id}) sugerido para el mantenimiento."
-       )
-
-@mcp.tool()
-async def get_all_technicians(ctx: Context) -> TechnicianList:
-    """
-    Devuelve todos los técnicos activos (role = 'TECHNICIAN', isActive = true).
-    """
-    query = """
-        SELECT id, name, role, "isActive"
-        FROM user_data_view
-        WHERE role = 'TECHNICIAN' AND "isActive" = true
-        ORDER BY name;
-    """
-
-    async with ctx.data.db_pool.acquire() as conn:
+    pool: asyncpg.Pool = ctx.request_context.lifespan_context.db_pool
+    async with pool.acquire() as conn:
+        query = """
+            SELECT id, name, surname, email, phone_number, address, role, isactive
+            FROM user_data_view
+            WHERE LOWER(role) = 'technician';
+        """
         rows = await conn.fetch(query)
-        if not rows:
-            raise ValueError("No hay técnicos activos disponibles.")
-       
-        techs = [
-            Technician(
-                id=row['id'],
-                name=row['name'],
-                role=row['role'],
-                isActive=row['isActive']
-            )
-            for row in rows
-        ]
+        print(f"🔎 get_all_technicians → {len(rows)} técnicos encontrados")
 
-        return TechnicianList(
-            technicians=techs,
-            reason="Lista de técnicos activos disponibles.",
-            message=f"Se encontraron {len(techs)} técnicos activos en el sistema."
-        )
+        # Convierte los UUIDs en cadenas antes de pasarlos al modelo
+        technicians = []
+        for row in rows:
+            data = dict(row)
+            data["id"] = str(data["id"])
+            technicians.append(Technician(**data))
+
+        return technicians
+
+@mcp.tool()
+async def suggest_technician(ctx: Context) -> Technician | None:
+    """
+    Sugiere un técnico activo al azar desde la vista user_data_view.
+    """
+    pool: asyncpg.Pool = ctx.request_context.lifespan_context.db_pool
+    async with pool.acquire() as conn:
+        query = """
+            SELECT id, name, surname, email, phone_number, address, role, isactive
+            FROM user_data_view
+            WHERE LOWER(role) = 'technician' AND isactive = TRUE
+            ORDER BY RANDOM()
+            LIMIT 1;
+        """
+        row = await conn.fetchrow(query)
+        if not row:
+            print("⚠️ No se encontró ningún técnico activo.")
+            return None
+
+        data = dict(row)
+        data["id"] = str(data["id"])  # convertir UUID → str
+        print(f"🎯 Técnico sugerido: {data['name']} {data['surname']}")
+        return Technician(**data)
+
+
+@mcp.tool()
+async def add_technician(
+    ctx: Context,
+    document_type_name: str,
+    document: str,
+    name: str,
+    surname: str,
+    email: str,
+    phone_number: str,
+    address: str,
+    username: str,
+    password: str,
+    permissions: str = "{}",
+) -> Dict[str, Any]:
+    """
+    Inserta un nuevo técnico en la base de datos.
+    Crea registros en person_profile y user_profile enlazados.
+    Todos los campos son obligatorios.
+    """
+
+    pool: asyncpg.Pool = ctx.request_context.lifespan_context.db_pool
+    async with pool.acquire() as conn:
+        try:
+            #  Obtener document_type_id
+
+            doc_type = await conn.fetchrow(
+                "SELECT id FROM document_type WHERE name = $1",
+                document_type_name
+            )
+            if not doc_type:
+                return {
+                    "success": False,
+                    "message": f"❌ Tipo de documento '{document_type_name}' no encontrado."
+                }
+
+
+            # Obtener role_id para TECHNICIAN
+
+            role = await conn.fetchrow(
+                "SELECT id FROM role WHERE description = 'TECHNICIAN'"
+            )
+            if not role:
+                return {
+                    "success": False,
+                    "message": "❌ Rol 'TECHNICIAN' no encontrado en la base de datos."
+                }
+
+            # Insertar en person_profile
+
+            person_id = str(uuid.uuid4())
+            await conn.execute("""
+                INSERT INTO person_profile (
+                    id, document_type_id, role_id, document, name, surname, email, phone_number, address
+                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+            """, person_id, doc_type["id"], role["id"], document, name, surname, email, phone_number, address)
+
+
+            # Insertar en user_profile
+
+            user_id = str(uuid.uuid4())
+            default_permissions = {"PERMISSIONS": ""}
+
+            await conn.execute("""
+                INSERT INTO user_profile (
+                    id, username, password, isactive, permissions, person_profile_id
+                ) VALUES ($1,$2,$3,TRUE,$4::jsonb,$5)
+            """, user_id, username, password, json.dumps(default_permissions), person_id)
+
+
+            # Consultar el técnico creado
+
+            new_tech = await conn.fetchrow(
+                """
+                SELECT 
+                    up.id AS user_id,
+                    pp.name,
+                    pp.surname,
+                    pp.email,
+                    up.username,
+                    up.isActive,
+                    up.permissions,
+                    r.description AS role,
+                    dt.name AS document_type
+                FROM user_profile up
+                JOIN person_profile pp ON pp.id = up.person_profile_id
+                JOIN role r ON pp.role_id = r.id
+                JOIN document_type dt ON pp.document_type_id = dt.id
+                WHERE up.id = $1
+                """,
+                user_id,
+            )
+
+            print(f"✅ Técnico agregado: {name} {surname}")
+            return {"success": True, "message": f"Técnico '{name} {surname}' agregado correctamente.", "technician": dict(new_tech)}
+
+        except Exception as e:
+            print("❌ Error al agregar técnico:", e)
+            return {"success": False, "message": f"Error: {str(e)}"}
 
 # --- 5. Ejecución del Servidor ---
 if __name__ == "__main__":
-    print(" Iniciando servidor MCP con conexión a PostgreSQL...")
+    print("🚀 Iniciando TechnicianAgentServer...")
+    print("🟢 Ejecutando el servidor MCP...")
     mcp.run()
