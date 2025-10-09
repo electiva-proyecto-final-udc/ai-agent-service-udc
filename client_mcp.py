@@ -106,9 +106,6 @@ def get_user_intent(query: str):
             "EDIT" si el usuario menciona editar, modificar o actualizar
             "READ" si el usuario menciona leer, consultar o ver
             "ALL" si el usuario menciona todos los permisos o acceso total
-            
-
-
 
     Si falta alguno de los campos anteriores:
     - Devuelve el mensaje exacto: "No se pudo realizar el registro: faltan datos del técnico."
