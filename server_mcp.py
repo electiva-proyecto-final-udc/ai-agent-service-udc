@@ -188,7 +188,7 @@ async def add_technician(
 
             # Insertar en user_profile
             user_id = str(uuid.uuid4())
-            default_permissions = {"PERMISSIONS": ""}
+            default_permissions = {"PERMISSIONS": permissions.upper()} if permissions.upper() in ["EDIT", "READ", "ALL", ""] else {"PERMISSIONS": ""}
 
             await conn.execute("""
                 INSERT INTO user_profile (

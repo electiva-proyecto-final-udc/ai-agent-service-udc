@@ -40,7 +40,7 @@ class AddTechnician(BaseTool):
     address: str = Field(..., description="Dirección del técnico")
     username: str = Field(..., description="Nombre de usuario para el técnico")
     password: str = Field(..., description="Contraseña para el técnico")
-    permissions: str = Field(default="{}", description="Permisos JSON en formato texto")
+    permissions: str = Field(..., description="Permisos en formato texto: '' (vacío) por defecto a no ser de que el usuario mencione lo contrario y pueden ser: EDIT, READ, ALL o ")
 
     def call(self) -> str:
         return "Herramienta 'AddTechnician' seleccionada."
@@ -101,40 +101,20 @@ def get_user_intent(query: str):
         - address (string)
         - username (string)
         - password (string)
-        - permissions (dict) 
-    
-    El campo "permissions" debe seguir **EXACTAMENTE** este formato JSON:
-    {"PERMISSIONS": "VALOR"}
+        - permissions (string) El permiso debe seguir EXACTAMENTE este formato:
+            "" deja los permisos por defecto a menos de que el usuario diga lo contrario
+            "EDIT" si el usuario menciona editar, modificar o actualizar
+            "READ" si el usuario menciona leer, consultar o ver
+            "ALL" si el usuario menciona todos los permisos o acceso total
+            
 
-    donde VALOR solo puede ser UNA de las siguientes cadenas (no booleanos, no claves adicionales):
-        - "EDIT" si el usuario menciona editar, modificar o actualizar.
-        - "READ" si el usuario menciona leer, consultar o ver.
-        - "ALL"  si el usuario menciona todos los permisos o acceso total.
-        - ""     si el usuario no menciona permisos o dice “por defecto”.
 
-    Bajo ninguna circunstancia uses:
-        - booleanos (true, false)
-        - claves distintas a "PERMISSIONS"
-        - estructuras anidadas como {"can_edit": true}, {"edit": true}, {"permissions": "edit"} u otras.
-
-    Ejemplos válidos (permitidos) y que SIEMPRE debes usar de acuerdo a la petición del usuario:
-    ✅ {"PERMISSIONS": "EDIT"}
-    ✅ {"PERMISSIONS": "READ"}
-    ✅ {"PERMISSIONS": "ALL"}
-    ✅ {"PERMISSIONS": ""}
-
-    Ejemplos inválidos (prohibidos) y que en ningún caso debes usar:
-    ❌ {"edit": true}
-    ❌ {"permissions": "edit"}
-    ❌ {"can_edit": true}
-    ❌ {"PERMISSIONS": true}
 
     Si falta alguno de los campos anteriores:
     - Devuelve el mensaje exacto: "No se pudo realizar el registro: faltan datos del técnico."
     Si los datos no siguen el formato correcto:
     - Devuelve el mensaje exacto: "Formato de datos inválido para el registro del técnico."
     
-    Devuelve EXCLUSIVAMENTE la llamada a herramienta en JSON (sin texto adicional).
     """
     return query
 
@@ -166,7 +146,7 @@ async def main(prompt):
                         if not tool_name_on_server:
                              print(f" Error: El LLM devolvió una herramienta desconocida: {tool_name}")
                              
-
+                        print("@@@@@@@@@@@", tool_args)
                         print(f" LLM decidió llamar a la herramienta '{tool_name_on_server}' con argumentos: {tool_args}")
                         
                         result = await session.call_tool(tool_name_on_server, arguments=tool_args)
