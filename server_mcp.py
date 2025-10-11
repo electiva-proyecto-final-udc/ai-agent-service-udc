@@ -206,8 +206,9 @@ async def add_technician(
                     pp.name,
                     pp.surname,
                     pp.email,
+                    pp.phone_number,
                     up.username,
-                    up.isActive,
+                    up.isActive AS is_active,
                     up.permissions,
                     r.description AS role,
                     dt.name AS document_type
