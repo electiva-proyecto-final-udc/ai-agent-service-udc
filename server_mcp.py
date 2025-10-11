@@ -206,14 +206,11 @@ async def add_technician(
                     pp.name,
                     pp.surname,
                     pp.email,
-                    pp.document,
                     pp.phone_number,
-                    pp.address,
                     up.username,
-                    up.isActive,
+                    up.isActive AS is_active,
                     up.permissions,
                     r.description AS role,
-                    
                     dt.name AS document_type
                 FROM user_profile up
                 JOIN person_profile pp ON pp.id = up.person_profile_id
