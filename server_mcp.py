@@ -39,12 +39,12 @@ class AppContext:
 
 @asynccontextmanager
 async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
-    print("Conectando a la base de datos 'users_services'...")
+    print("Conectando a la base de datos 'users_service_db'...")
     try:
         pool = await asyncpg.create_pool(
             user="postgres",
-            password="camila6124",
-            database="users_services",
+            password="Db/26021986",
+            database="users_service_db",
             host="localhost",
         )
         print("Pool de conexiones a PostgreSQL creado.")
