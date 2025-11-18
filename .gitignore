@@ -6,6 +6,7 @@ venv/
 # Archivos de entorno
 .env
 .python-version
+get-pip.py
 
 # Cachés y compilados
 __pycache__/

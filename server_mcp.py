@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import AsyncIterator, List, Dict, Any
 import uuid, json
 from datetime import datetime
+import bcrypt
 
 import asyncpg
 from pydantic import BaseModel, Field
@@ -29,6 +30,14 @@ class Technician(BaseModel):
     address: str
     role: str
     isactive: bool
+
+def hash_password(password: str) -> str:
+    """
+    Genera un hash compatible con bcrypt (igual que en Go).
+    """
+    salt = bcrypt.gensalt(rounds=10)  # bcrypt.DefaultCost en Go = 10
+    hashed = bcrypt.hashpw(password.encode("utf-8"), salt)
+    return hashed.decode("utf-8")
 
 
 # --- 2. Contexto y Ciclo de Vida del Servidor con PostgreSQL ---
@@ -179,6 +188,7 @@ async def add_technician(
 
             # Insertar en person_profile
             person_id = str(uuid.uuid4())
+
             await conn.execute("""
                 INSERT INTO person_profile (
                     id, document_type_id, role_id, document, name, surname, email, phone_number, address
@@ -189,12 +199,13 @@ async def add_technician(
             # Insertar en user_profile
             user_id = str(uuid.uuid4())
             default_permissions = {"PERMISSIONS": ""}
+            hashed_password = hash_password(password)
 
             await conn.execute("""
                 INSERT INTO user_profile (
                     id, username, password, isactive, permissions, person_profile_id
                 ) VALUES ($1,$2,$3,TRUE,$4::jsonb,$5)
-            """, user_id, username, password, json.dumps(default_permissions), person_id)
+            """, user_id, username, hashed_password, json.dumps(default_permissions), person_id)
 
 
             # Consultar el técnico creado
